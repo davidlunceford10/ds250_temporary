@@ -1,0 +1,131 @@
+---
+title: "Project 5 — Question 1: Cleaning Column Names"
+author: "David Lunceford"
+date: today
+format:
+  html:
+    self-contained: true
+    code-fold: true
+    code-tools: true
+    theme: darkly
+execute:
+  warning: false
+  message: false
+---
+
+## Question 1 — Shorten and Clean Column Names
+
+The raw StarWars.csv uses **two header rows**: row 0 holds the main question text
+and row 1 holds sub-option text (e.g., which specific film). We combine them to
+build short, readable, snake_case column names.
+
+```{python}
+import pandas as pd
+import numpy as np
+
+url = "https://raw.githubusercontent.com/fivethirtyeight/data/master/star-wars-survey/StarWars.csv"
+
+# Read with NO header so we can inspect both header rows ourselves
+df_raw = pd.read_csv(url, encoding="ISO-8859-1", header=None)
+
+# Separate the two header rows from the actual data
+q_row   = df_raw.iloc[0]   # main question text
+sub_row = df_raw.iloc[1]   # sub-question / film / character label
+data    = df_raw.iloc[2:].reset_index(drop=True)
+
+# ── Build clean column names ──────────────────────────────────────────────────
+# Strategy: use sub_row when it adds meaningful info, otherwise use q_row.
+# Then map both to short snake_case names.
+
+clean_names = [
+    # col 0
+    "respondent_id",
+    # col 1  – "Have you seen any of the 6 films..."
+    "seen_any",
+    # col 2  – "Do you consider yourself a fan of the Star Wars franchise?"
+    "is_fan",
+    # cols 3–8  – "Which films have you seen?" (sub = film title)
+    "seen_ep1",
+    "seen_ep2",
+    "seen_ep3",
+    "seen_ep4",
+    "seen_ep5",
+    "seen_ep6",
+    # cols 9–14 – "Please rank the Star Wars films..." (sub = film title)
+    "rank_ep1",
+    "rank_ep2",
+    "rank_ep3",
+    "rank_ep4",
+    "rank_ep5",
+    "rank_ep6",
+    # cols 15–28 – "Please state whether you view the following characters..."
+    #              (sub = character name)
+    "fav_han_solo",
+    "fav_luke_skywalker",
+    "fav_princess_leia",
+    "fav_anakin_skywalker",
+    "fav_obi_wan",
+    "fav_emperor_palpatine",
+    "fav_darth_vader",
+    "fav_lando_calrissian",
+    "fav_boba_fett",
+    "fav_c3po",
+    "fav_r2d2",
+    "fav_jar_jar_binks",
+    "fav_padme_amidala",
+    "fav_yoda",
+    # col 29 – "Which character shot first?"
+    "shot_first",
+    # col 30 – "Are you familiar with the Expanded Universe?"
+    "knows_expanded_universe",
+    # col 31 – "Do you consider yourself a fan of the Expanded Universe?"
+    "is_fan_expanded_universe",
+    # col 32 – "Do you consider yourself a fan of the Star Trek franchise?"
+    "is_fan_star_trek",
+    # cols 33–37 – Demographics
+    "gender",
+    "age_range",
+    "household_income",
+    "education",
+    "location",
+]
+
+data.columns = clean_names
+
+# ── Show the before/after comparison ─────────────────────────────────────────
+comparison = pd.DataFrame({
+    "Col #":           range(len(clean_names)),
+    "Original (row 0)":  q_row.values,
+    "Original (row 1)":  sub_row.values,
+    "Cleaned Name":      clean_names,
+})
+
+print(comparison.to_markdown(index=False))
+```
+
+### Result
+
+The table below summarises the naming strategy used for each column group:
+
+| Column Group | Original Style | New Style | Example |
+|---|---|---|---|
+| ID | `RespondentID` | snake_case | `respondent_id` |
+| Gate question | Full question sentence | Short verb phrase | `seen_any` |
+| Fan flags | Full question sentence | `is_fan_*` prefix | `is_fan`, `is_fan_star_trek` |
+| Films seen | Full question + sub | `seen_ep#` | `seen_ep4` |
+| Film rankings | Full question + sub | `rank_ep#` | `rank_ep1` |
+| Character favorability | Full question + character name | `fav_<character>` | `fav_yoda` |
+| Demographics | Full label | Short noun | `age_range`, `education` |
+
+The key changes were:
+
+- **Dropped the full question text** — each question repeated 40+ words in every column; that's noise, not signal.
+- **Used the sub-row for disambiguation** — for the "seen" and "rank" columns the sub-row had the film title, which we compressed to `ep1`–`ep6` (Episode I–VI in release order).
+- **Added semantic prefixes** — `fav_`, `rank_`, `seen_` make it immediately obvious what type of column you're looking at without reading a docstring.
+- **snake_case throughout** — consistent with pandas/Python conventions and required for clean `df["col"]` access.
+
+```{python}
+# Verify shape and peek at clean data
+print(f"Shape: {data.shape}")
+data.head(5)
+```
